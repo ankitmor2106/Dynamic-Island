@@ -224,12 +224,17 @@ final class AppWindowManager: NSObject, NSWindowDelegate {
     private weak var chatViewModel: ChatViewModel?
     private var settingsViewModel: SettingsViewModel?
 
-    func configure(chatViewModel: ChatViewModel) {
+    func configure(chatViewModel: ChatViewModel, startHidden: Bool = false) {
         guard self.chatViewModel == nil else { return }
         self.chatViewModel = chatViewModel
         self.settingsViewModel = SettingsViewModel(chatViewModel: chatViewModel)
-        buildChatPanelIfNeeded()
-        showChatPanel()
+        Task { await chatViewModel.loadInitialData() }
+        if startHidden {
+            // No panel exists yet, so the visibility observer has not run.
+            startNotchClicks()
+        } else {
+            showChatPanel()
+        }
     }
 
     func showChatPanel() {
@@ -447,9 +452,6 @@ final class AppWindowManager: NSObject, NSWindowDelegate {
             .environment(\.openAppSettings, { [weak self] in
                 self?.showSettingsPanel()
             })
-            .task {
-                await chatViewModel.loadInitialData()
-            }
 
         // Keep SwiftUI's layout passes from replacing the panel's min/max frame sizes.
         let container = NSView(frame: NSRect(origin: .zero, size: Self.openingSize))

@@ -112,3 +112,16 @@ extension FloatingPanelTests {
         #expect(screen.contains(frame))
     }
 }
+
+extension FloatingPanelTests {
+    @Test func distinguishesLoginFromManualLaunch() {
+        let event = NSAppleEventDescriptor(eventClass: AEEventClass(kCoreEventClass),
+                                           eventID: AEEventID(kAEOpenApplication),
+                                           targetDescriptor: nil, returnID: -1, transactionID: 0)
+        #expect(!AppDelegate.isLoginLaunch(nil))
+        #expect(!AppDelegate.isLoginLaunch(event))
+        event.setParam(NSAppleEventDescriptor(enumCode: OSType(keyAELaunchedAsLogInItem)),
+                       forKeyword: AEKeyword(keyAEPropData))
+        #expect(AppDelegate.isLoginLaunch(event))
+    }
+}

@@ -1,11 +1,36 @@
 import AppKit
 import SwiftUI
+import ServiceManagement
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let chatViewModel = ChatViewModel()
     let windowManager = AppWindowManager()
     let shortcutManager = GlobalShortcutManager()
+
+    static func isLoginLaunch(_ event: NSAppleEventDescriptor?) -> Bool {
+        guard let event, event.eventID == kAEOpenApplication else { return false }
+        return event.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
+            || event.paramDescriptor(forKeyword: keyAELaunchedAsLogInItem)?.booleanValue == true
+    }
+
+    func setLaunchAtLogin(_ enabled: Bool) {
+        let service = SMAppService.mainApp
+        do {
+            if enabled {
+                if service.status != .enabled && service.status != .requiresApproval { try service.register() }
+                if service.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
+            } else {
+                try service.unregister()
+            }
+        } catch {
+            if ProcessInfo.processInfo.arguments.contains("--enable-login-item") {
+                print("Registration failed: \(error.localizedDescription)")
+                return
+            }
+            NSApp.presentError(error)
+        }
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
@@ -14,7 +39,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                      NSWorkspace.willSleepNotification] {
             center.addObserver(self, selector: #selector(clearSessionKeys(_:)), name: name, object: nil)
         }
-        windowManager.configure(chatViewModel: chatViewModel)
+        let arguments = ProcessInfo.processInfo.arguments
+        let hidden = Self.isLoginLaunch(NSAppleEventManager.shared().currentAppleEvent)
+            || arguments.contains("--start-hidden")
+        if arguments.contains("--enable-login-item") {
+            setLaunchAtLogin(true)
+            print("Login item enabled: \(SMAppService.mainApp.status == .enabled)")
+            fflush(stdout)
+        }
+        windowManager.configure(chatViewModel: chatViewModel, startHidden: hidden)
         shortcutManager.start { [weak self] in
             self?.windowManager.toggleChatPanel()
         }
@@ -78,6 +111,11 @@ struct ApplesDynamicIslandApp: App {
             .keyboardShortcut("o", modifiers: .command)
 
             Divider()
+
+            Toggle("Start Hidden at Login", isOn: Binding(
+                get: { SMAppService.mainApp.status == .enabled },
+                set: { appDelegate.setLaunchAtLogin($0) }
+            ))
 
             Button("Settings…") {
                 appDelegate.windowManager.showSettingsPanel()
