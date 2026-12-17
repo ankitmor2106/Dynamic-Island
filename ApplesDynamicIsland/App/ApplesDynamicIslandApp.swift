@@ -24,9 +24,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         KeychainService.shared.clear()
     }
 
+    func applicationDidChangeScreenParameters(_ notification: Notification) {
+        windowManager.refreshChatSizeLimit()
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
         NSWorkspace.shared.notificationCenter.removeObserver(self)
         clearSessionKeys(notification)
+        windowManager.stopNotchClicks()
         shortcutManager.stop()
     }
 

@@ -52,6 +52,7 @@ struct MainWindowView: View {
                 .buttonStyle(ChatToolbarStyle())
                 .padding(.leading, 84).padding(.trailing, 12)
                 .frame(height: 44)
+                .background(ChatDragArea())
                 HStack(spacing: 0) {
                     if split {
                         SidebarView(viewModel: viewModel)
@@ -66,7 +67,6 @@ struct MainWindowView: View {
                                     : Color(red: 0.978, green: 0.98, blue: 0.99))
         .ignoresSafeArea(.container, edges: .top)
         .accentColor(Self.chatAccent)
-        .frame(minWidth: 340, minHeight: 420)
         .fileImporter(
             isPresented: $viewModel.showDocumentImporter,
             allowedContentTypes: [.pdf, .plainText],
